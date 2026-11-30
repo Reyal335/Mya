@@ -490,7 +490,8 @@ Notes on agent fields:
   ones it lists from that set (all eight when it lists none).
 - Mya does not run an agent whose file sets `permissionMode` to
   `acceptEdits`, `auto`, or `bypassPermissions`, or sets `background: true`.
-  Inside an agent, only `Read`, `Grep`, and `Glob` run without asking.
+  Inside an agent, what asks follows the chat's permission mode: in Manual,
+  only `Read`, `Grep`, and `Glob` run without asking.
 - A **role** is an optional label of up to 40 characters, such as
   `code-reader`. Mya stores it in `agent-roles.json`, not in the agent file.
 - An **icon** is optional. It must be a square PNG from 16x16 to 32x32 pixels.

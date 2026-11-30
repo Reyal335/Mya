@@ -322,8 +322,8 @@ inbox are not changed.
 
 - The sentence put in front of a message sent with an agent called: "Use the
   <name> agent for this request."
-- "The agent <name> sets its own permission mode (<value>). Mya keeps
-  approvals on, so it does not run this agent."
+- "The agent <name> sets its own permission mode (<value>). Mya sets the
+  permission mode for every agent, so it does not run this agent."
 - "The agent <name> is set to run in the background. Mya runs agents in the
   foreground."
 - "This agent went to the background, which Mya does not support yet."
@@ -578,6 +578,97 @@ A modal dialog over CHAT.
   the THEME button on close. At the minimum window size (960x600) the whole dialog fits,
   and the grid scrolls if needed.
 
+## Permission modes
+
+How much Claude may do without asking, as in Claude Code's own mode menu. Claude chats
+only: Codex and Gemini never ask (see Providers), and keep the NO APPROVALS tag.
+
+### The modes
+
+One mode for every Claude chat, kept in settings.json as `permissionMode`. MANUAL until
+I pick another. It is not saved per chat.
+
+| Mode | Chip | Claude Code value | What asks me |
+| --- | --- | --- | --- |
+| Manual | MANUAL | `default` | Edit, Write, Bash, WebFetch, WebSearch. As before this step. |
+| Edit automatically | EDIT AUTO | `acceptEdits` | Commands and web access. Edits and writes run. |
+| Plan | PLAN | `plan` | The plan (ExitPlanMode). Claude Code keeps Claude to reading and planning until I approve it. Not checked live: whether a stray edit in PLAN is refused or asks. |
+| Auto | AUTO | `auto` | Only what Claude Code's safety check cannot decide. It refuses risky calls itself. |
+
+- Reading (Read, Grep, Glob) and calling an agent never ask, in every mode.
+- `bypassPermissions` and `dontAsk` are not offered.
+- A pick applies at once: to the run that is going (through `setPermissionMode`, sent
+  before the settings file is written, from its next tool call) and to every later run.
+  A request already waiting stays waiting.
+- Measured once: with HAIKU picked, Claude Code answered the PLAN turns with Sonnet, and
+  went back to Haiku after the plan was approved. Mya does not pick that model; planning
+  can use more of the plan than the picked model suggests, and the reply tag shows it.
+- Agents I call follow the mode. An agent file that sets its own `permissionMode` to
+  `acceptEdits`, `auto`, or `bypassPermissions` is still refused (Agent messages).
+
+### The control
+
+- A chip in the composer's toolbar, left of the model control: a 8px square, the chip
+  text, and the caret (`^` closed, `v` open). 36px tall, 2px border, `panel` fill,
+  Press Start 2P 12px, like the model control.
+- The square is the mode's color: MANUAL `muted`, EDIT AUTO `accent`, PLAN `text`, AUTO
+  `waiting` (it acts without asking, like NO APPROVALS). Out of MANUAL the chip's border
+  takes the same color. Never `error`.
+- Under 520px of composer only the square and the caret show; the aria-label keeps
+  "Permission mode: <Name>". Its `title` is "<Name>. Shift+Tab in the message box
+  switches modes."
+- It opens a menu above the composer, placed like the model picker (12px above, level
+  with its left edge, 420px wide, `panel` fill, 4px `text` border, dialog shadow). Head:
+  MODE in `accent`, and "⇧TAB TO SWITCH" in 7px `muted`. One row per mode, in the
+  table's order: square, name (pixel 9px), description (Plex Mono 12px, `muted`). The
+  selected row has the mode's color on its border and name. Under the rows, `muted`:
+  "For every Claude chat, from the next tool call. Agents you call follow it."
+- Opening focuses the selected row. Up and Down move through the rows. A pick closes the
+  menu and focus goes back to the chip. Escape closes it the same way. A click outside
+  closes it and leaves focus where the click put it.
+- Shift+Tab in the textarea steps MANUAL, EDIT AUTO, PLAN, AUTO, then MANUAL again.
+
+### Copy
+
+- Manual: "Claude asks before every edit, file write, and command."
+- Edit automatically: "Claude edits and writes files without asking. Most commands still ask."
+- Plan: "Claude reads and plans, and changes nothing. You approve the plan before it starts."
+- Auto: "A safety check approves routine actions and blocks risky ones. Claude asks when
+  the check cannot decide."
+
+### The plan
+
+- In PLAN, Claude hands over its plan with ExitPlanMode. It comes as a permission
+  request: the question "START WITH THIS PLAN?", the plan drawn as Markdown in the
+  request's scrolling block under the label PLAN, and "Goes on in <CHIP>" in `muted` on its
+  own line under the buttons; the question takes its own line above them. The popup shows
+  the same line under the plan, following the mode as it changes, and the same KEEP
+  PLANNING label.
+- Only the main conversation's plan moves the mode. A plan from inside an agent is
+  approved or refused without changing it.
+- APPROVE leaves PLAN for the mode PLAN was entered from (kept as
+  `permissionModeBeforePlan`), or for the mode I picked while the plan waited. The chip
+  follows. DENY reads KEEP PLANNING: Claude is told the plan was not approved and to ask
+  what to change. The mode does not change.
+- Claude Code writes the plan to a file under its own plans folder first; that Write shows
+  as a tool card and never asks. Mya does not read the file: the plan comes in the request.
+- The tool card for the hand-over reads "Presenting a plan...".
+
+### Messages
+
+- Auto mode's check refused a call: the tool card ends as denied, and a notice reads
+  "Auto mode blocked <Tool>: <Claude Code's reason>" (cut at 300 characters, on one line),
+  or "Auto mode blocked <Tool>." with no reason.
+- Claude Code runs in another mode than the one picked (auto mode can be off for an
+  account): "Claude Code did not take <Name> mode, so Claude is in <Name> mode." The chip
+  follows Claude Code. Only two reports count: the run's first init, and the status that
+  answers the last change sent. Other reports may be older than the latest pick.
+- A change that could not be sent to the run: "Could not switch Claude to <Name> mode.
+  Claude is still in <Name> mode." The pick is not kept or saved (the mode PLAN was
+  entered from is untouched), and the chip reads main's mode again.
+- Claude Code reports a mode Mya does not offer: "Claude Code reports the permission mode
+  <value>, which Mya does not offer." For `bypassPermissions` the run is also stopped.
+
 ## Composer
 
 The CHAT input is one bordered box, called the composer. It holds the text I type,
@@ -589,8 +680,9 @@ SEND and STOP buttons. Nothing else in CHAT sits beside it on the same row.
 - `.composer` is the box. It has the border, the fill, and the shadow.
 - `.composer-attachments` holds the paste chips. It is there only when there are chips.
 - A visually hidden `<label>` and the `<textarea>`.
-- `.composer-toolbar`, in DOM order: ModelPicker, AgentChip (only while an agent is
-  called), `.spacer`, STOP, SEND. The meta and the hint sit inside `.spacer`.
+- `.composer-toolbar`, in DOM order: the mode control (Claude chats) or the NO APPROVALS
+  tag (Codex and Gemini chats), ModelPicker, AgentChip (only while an agent is called),
+  `.spacer`, STOP, SEND. The meta and the hint sit inside `.spacer`. See Permission modes.
 
 ### Layout
 
@@ -671,9 +763,13 @@ is wide.
 ### Keyboard and focus
 
 - Enter sends. Shift+Enter adds a new line. Enter during IME composition does nothing.
+- Shift+Tab in the textarea of a Claude chat steps to the next permission mode, as in
+  Claude Code. It does not move focus back out of the textarea there; Tab still moves
+  forward. With Ctrl, Alt, or Meta held, Shift+Tab is left alone. Codex and Gemini chats
+  keep the browser's Shift+Tab.
 - Enter on the picker's checkbox does nothing. It never sends the draft.
 - Tab order follows the DOM: the paste chips' remove buttons come first, since the
-  chips sit above the textarea. Then the textarea, model picker, the agent chip's remove
+  chips sit above the textarea. Then the textarea, the mode control, model picker, the agent chip's remove
   button (only while an agent is called), STOP (while running), then SEND. No positive
   `tabindex` anywhere.
 - Every toolbar button has a focus-visible outline: 2px, `text` color, 2px offset.
@@ -693,7 +789,7 @@ is wide.
   64x48, 6.3 KB".
 - The X glyphs on the chips and on the agent chip are hidden from screen readers. Their
   buttons keep "Remove pasted text", "Remove pasted image", and "Stop calling <name>".
-- A polite status line announces: "Pasted text added, <n> lines", "Pasted text
+- A polite status line announces: "Permission mode: <Name>" (Shift+Tab), "Pasted text added, <n> lines", "Pasted text
   removed", "Pasted image added, <w>x<h>", "<n> pasted images added" (several in one
   paste), and "Pasted image removed".
 
@@ -2280,7 +2376,7 @@ chip look like Claude's.
   a real radio). The current provider is selected when it opens.
 - Each card: glyph and name, sign-in status, "Starts on <MODEL> · <LEVEL>", a
   two-line summary, and NOT HERE YET with the missing features.
-  - Claude: "Asks before edits and commands. Can bring in up to 3 agents by
+  - Claude: "Asks before acting, per its mode. Can bring in up to 3 agents by
     itself." Missing: "Everything in Mya works here."
   - Codex and Gemini: "Edits files and runs commands without asking. Runs
     only the agents you call." Missing: "Usage, images, mascot voice, old

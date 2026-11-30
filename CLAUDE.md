@@ -43,8 +43,9 @@ through their own command-line tools. See [Providers](#providers).
   only renders them. Codex and Gemini output is turned into the same events,
   so the renderer does not know which provider ran.
 - Permission requests from the SDK go to the renderer as an event, and the
-  user's Approve or Deny answer comes back over IPC. This is for Claude turns
-  only. See [Permissions by provider](#permissions-by-provider).
+  user's Approve or Deny answer comes back over IPC. Which calls ask is set by
+  Claude's permission mode. This is for Claude turns only. See
+  [Permissions by provider](#permissions-by-provider).
 - App data (mascots, agent icons, the icon mapping, settings) lives in
   Electron's `userData` folder. Never add custom fields to agent Markdown
   files; map agent file path to icon in a JSON file instead. The `model`
@@ -102,7 +103,15 @@ How it is wired:
 
 The Approve / Deny rule covers Claude turns only.
 
-- **Claude:** `Edit`, `Write`, and `Bash` wait for Approve or Deny. Unchanged.
+- **Claude:** one permission mode for every Claude chat, picked in the composer
+  (or with Shift+Tab) and kept in `settings.json`: Manual (`default`, the
+  default: `Edit`, `Write`, `Bash`, and web access wait for Approve or Deny),
+  Edit automatically (`acceptEdits`), Plan (`plan`, the plan is approved
+  through `ExitPlanMode`), or Auto (`auto`, Claude Code's safety check
+  decides and asks only when it cannot). Called agents follow the mode. The
+  owner asked for this on 2026-11-30. `bypassPermissions` and `dontAsk` are
+  not offered, and agent files that set their own mode stay refused. See
+  "Permission modes" in `designs/DESIGN.md`.
 - **Codex and Gemini:** not gated. Mya starts them in their no-approval modes:
   `codex exec --dangerously-bypass-approvals-and-sandbox`, `gemini --yolo`, and
   `agy --dangerously-skip-permissions`. Their tool cards show what ran, but
