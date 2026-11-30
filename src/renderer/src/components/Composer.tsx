@@ -40,9 +40,15 @@ type ComposerProps = {
   running: boolean
   // Owned by the screen, so it can move focus here from outside.
   inputRef: RefObject<HTMLTextAreaElement | null>
-  // The model picker, then the agent chip while an agent is called.
+  // Claude's permission mode control (Claude chats only, null otherwise), the model picker, then
+  // the agent chip while an agent is called.
+  mode?: ReactNode
   picker: ReactNode
   agent: ReactNode
+  // Shift+Tab in the text box: the next permission mode. Returns the new mode's name to read out.
+  // Left out where there is no mode (Codex and Gemini chats, or before the mode has loaded), so
+  // Shift+Tab moves focus back as usual there.
+  onCycleMode?: () => string
   // The finished message: the typed text, then each pasted chunk as a fenced block. And
   // the pasted images, in paste order, with the blob: URL the history shows them from.
   // Either part may be empty, not both.
@@ -151,8 +157,10 @@ function Composer({
   placeholder,
   running,
   inputRef,
+  mode = null,
   picker,
   agent,
+  onCycleMode,
   onSend,
   onStop,
   insert = null
@@ -259,12 +267,24 @@ function Composer({
       plainPasteAt.current = event.nativeEvent.timeStamp
     }
     // keyCode 229 is a key an input method editor is still working on.
+    const composing = event.nativeEvent.isComposing || event.keyCode === 229
+    // Shift+Tab steps through Claude's permission modes, as it does in Claude Code. Only here,
+    // only with no other modifier, and never while an input method is composing: Tab alone
+    // still leaves the box.
     if (
-      event.key === 'Enter' &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing &&
-      event.keyCode !== 229
+      onCycleMode &&
+      !composing &&
+      event.key === 'Tab' &&
+      event.shiftKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
     ) {
+      event.preventDefault()
+      announce(`Permission mode: ${onCycleMode()}`)
+      return
+    }
+    if (event.key === 'Enter' && !event.shiftKey && !composing) {
       event.preventDefault()
       submit()
     }
@@ -515,6 +535,7 @@ function Composer({
       <div className="composer-toolbar">
         {/* A chat that runs without asking says so here, and it cannot be hidden. */}
         {!can(provider, 'approvals') && <NoApprovalsTag provider={provider} />}
+        {mode}
         {picker}
         {agent}
         {/* Where you would look for it: dashed, with the reason. It stays reachable by keyboard. */}

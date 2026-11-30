@@ -14,6 +14,9 @@ import { clockLabel, dayClockLabel, resumedLabel } from '../../../shared/chatTim
 import type { ProviderId } from '../../../shared/models'
 import { PROVIDERS, can } from '../../../shared/providers'
 import ProviderTag from '../components/ProviderTag'
+import ModeControl from '../components/ModeControl'
+import { DEFAULT_PERMISSION_MODE, MODE_INFO } from '../../../shared/permissionModes'
+import { usePermissionMode } from '../hooks/usePermissionMode'
 import StartNotice from '../components/StartNotice'
 import Unavailable from '../components/Unavailable'
 import type { PartyPanelMode, ProjectInfo } from '../../../shared/ipc'
@@ -420,6 +423,9 @@ function ConversationScreen({
   // The provider of this chat. It never changes. A project with no chat yet shows the one its first
   // chat would start on.
   const provider: ProviderId = chat?.provider ?? modelChoice.provider
+  // Claude's permission mode. Only a chat whose provider asks before acting has one.
+  const permissionMode = usePermissionMode()
+  const asks = can(provider, 'approvals')
   // The name the conversation speaks under: the mascot's, or the active provider (Codex, Gemini, Claude).
   const speaker = speakerName(mascot, modelChoice.choice.model)
 
@@ -828,6 +834,12 @@ function ConversationScreen({
             placeholder={placeholder}
             running={running}
             inputRef={inputRef}
+            mode={asks ? <ModeControl /> : null}
+            onCycleMode={
+              asks && permissionMode.state !== null
+                ? () => MODE_INFO[permissionMode.cycle() ?? DEFAULT_PERMISSION_MODE].name
+                : undefined
+            }
             picker={
               <ModelPicker
                 lists={modelChoice.pickerLists}

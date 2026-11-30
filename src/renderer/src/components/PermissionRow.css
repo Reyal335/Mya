@@ -50,6 +50,25 @@
   white-space: pre-wrap;
 }
 
+/* A plan is Markdown, in the plain block's box. It scrolls like the block. */
+.permission__plan {
+  white-space: normal;
+}
+
+/* "Goes on in <MODE>" under a plan's buttons, on a line of its own, so APPROVE and KEEP
+   PLANNING stay side by side. */
+.permission__plan-start {
+  order: 1;
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* A plan's question takes its own line: with KEEP PLANNING the row does not fit on one. */
+.permission__question--plan {
+  flex-basis: 100%;
+}
+
 /* The Approve / Deny row from the mockup. */
 .permission__actions {
   display: flex;

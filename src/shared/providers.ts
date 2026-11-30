@@ -65,7 +65,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     name: PROVIDER_NAMES.claude,
     glyph: PROVIDER_GLYPHS.claude,
     fallbackModel: AUTO,
-    summary: 'Asks before edits and commands. Can bring in up to 3 agents by itself.',
+    summary: 'Asks before acting, per its mode. Can bring in up to 3 agents by itself.',
     missing: 'Everything in Mya works here.',
     capabilities: {
       approvals: true,

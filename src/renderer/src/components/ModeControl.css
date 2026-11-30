@@ -1,0 +1,196 @@
+/* The permission mode control (DESIGN.md, Permission modes): a chip in the composer's toolbar,
+   left of the model control, and a menu that opens above the composer like the model picker.
+   Each mode has its own square: MANUAL muted, EDIT AUTO accent, PLAN text, AUTO waiting (it runs
+   without asking, like the NO APPROVALS tag). Never --error: no mode is a fault. */
+
+.mode-control {
+  --mode-color: var(--muted);
+  flex: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  background: var(--panel);
+  color: var(--text);
+  border: var(--border-thin) solid var(--line);
+  border-radius: 0;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mode-control[data-mode='acceptEdits'],
+.mode-control__row[data-mode='acceptEdits'] {
+  --mode-color: var(--accent);
+}
+
+.mode-control[data-mode='plan'],
+.mode-control__row[data-mode='plan'] {
+  --mode-color: var(--text);
+}
+
+.mode-control[data-mode='auto'],
+.mode-control__row[data-mode='auto'] {
+  --mode-color: var(--waiting);
+}
+
+.mode-control:hover {
+  border-color: var(--muted);
+}
+
+.mode-control--open,
+.mode-control--open:hover {
+  border-color: var(--text);
+}
+
+.mode-control:focus-visible {
+  outline: var(--border-thin) solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Out of MANUAL, the chip's border takes the mode's color, so a chat that acts on its own is
+   seen at a glance. */
+.mode-control:not([data-mode='default']) {
+  border-color: var(--mode-color);
+}
+
+.mode-control__square {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--mode-color);
+}
+
+.mode-control__label {
+  line-height: 1.5;
+}
+
+.mode-control__caret {
+  flex: none;
+  color: var(--accent);
+}
+
+/* Narrow input box (the model picker's breakpoint): the square and the caret only. The
+   aria-label still names the mode. */
+@container composer (width < 514px) {
+  .mode-control__label {
+    display: none;
+  }
+}
+
+/* Placed against the composer like the model picker: 12px above it, level with its left edge. */
+.mode-control__menu {
+  position: absolute;
+  left: calc(var(--composer-border, 0px) * -1);
+  bottom: calc(100% + var(--composer-border, 0px) + 12px);
+  z-index: 2;
+  box-sizing: border-box;
+  width: 420px;
+  max-width: calc(100% + var(--composer-border, 0px) * 2);
+  max-height: min(560px, calc(100vh - var(--titlebar-height) - 48px - 100%));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: var(--border) solid var(--text);
+  box-shadow: var(--shadow-dialog);
+  cursor: default;
+}
+
+.mode-control__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mode-control__title {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: normal;
+  color: var(--accent);
+}
+
+.mode-control__keys {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--muted);
+}
+
+.mode-control__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mode-control__row {
+  --mode-color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: var(--border) solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.mode-control__row:hover {
+  border-color: var(--muted);
+}
+
+.mode-control__row:focus-visible {
+  outline: var(--border-thin) solid var(--text);
+  outline-offset: 2px;
+}
+
+.mode-control__row--selected,
+.mode-control__row--selected:hover {
+  border-color: var(--mode-color);
+  background: var(--panel);
+}
+
+.mode-control__row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-control__row-name {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+}
+
+.mode-control__row--selected .mode-control__row-name {
+  color: var(--mode-color);
+}
+
+.mode-control__row-description {
+  color: var(--muted);
+}
+
+.mode-control__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
