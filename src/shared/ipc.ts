@@ -9,6 +9,7 @@ import type { PastedImage } from './images'
 import type { ProviderErrorCode } from './logins'
 import type { MascotStateName, MascotVoice } from './mascotRules'
 import type { ModelChoice, ModelLists, ProviderId } from './models'
+import type { ModeState, PermissionModeId } from './permissionModes'
 import type { AgentProgress, AgentStats, TaskLoot, TaskXp } from './progression'
 import type { ThemeChoice, ThemeInfo } from './themes'
 
@@ -19,6 +20,11 @@ export const IpcChannel = {
   AgentStop: 'agent:stop',
   AgentPermission: 'agent:permission',
   AgentEvent: 'agent:event',
+  // Claude's permission mode, one for every Claude chat.
+  AgentGetMode: 'agent:get-mode',
+  AgentSetMode: 'agent:set-mode',
+  // Main to every window: the mode changed, picked by me or by an approved plan.
+  AgentModeChanged: 'agent:mode-changed',
   AgentsList: 'agents:list',
   AgentsRead: 'agents:read',
   AgentsCreate: 'agents:create',
@@ -456,7 +462,14 @@ export type PopupView =
       label: string
       // Where this request is among those pending, shown as "1 of 3" when more than one.
       position: { index: number; total: number }
-      request: { name: string; input: ToolInput; truncated: boolean; projectPath: string }
+      // planStart: a plan's "Goes on in" mode, as the chip names it. null for anything else.
+      request: {
+        name: string
+        input: ToolInput
+        truncated: boolean
+        projectPath: string
+        planStart: string | null
+      }
       // Short enough to show in full in the compact popup.
       fits: boolean
       detailsOpen: boolean
@@ -714,6 +727,11 @@ export type MyaApi = {
       decision: PermissionDecision
     ) => Promise<{ ok: boolean }>
     onEvent: (callback: (event: AgentEvent) => void) => () => void
+    // Claude's permission mode, kept in settings.json. MANUAL when never set. A change goes
+    // into a Claude run that is going, from its next tool call.
+    getMode: () => Promise<ModeState>
+    setMode: (mode: PermissionModeId) => Promise<{ ok: boolean }>
+    onModeChange: (callback: (state: ModeState) => void) => () => void
   }
   agents: {
     list: () => Promise<AgentsResult<{ agents: AgentSummary[]; folders: AgentFolders }>>

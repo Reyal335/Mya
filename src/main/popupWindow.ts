@@ -221,11 +221,13 @@ function watch(): void {
           truncated: request.truncated,
           projectPath: request.cwd,
           chatId: request.chatId,
+          planStart: request.planStart,
           fits: fitsPopup(request.name, request.input, request.truncated, request.cwd)
         }
       })
     },
     requestClosed: (permissionId) => dispatch({ type: 'request_closed', permissionId }),
+    modeChanged: (planStart) => dispatch({ type: 'plan_start', planStart }),
     taskEnded: (task) => {
       if (task.status === 'stopped') return
       const done = task.status === 'done'

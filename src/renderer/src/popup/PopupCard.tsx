@@ -230,6 +230,9 @@ function PopupCard({ view, mascot, api, accessory }: PopupCardProps): React.JSX.
             request={request}
             projectPath={request.projectPath}
           />
+          {request.planStart !== null && (
+            <p className="popup-card__plan-start">Goes on in {request.planStart}</p>
+          )}
         </div>
       )}
       {/* No shortcut and no automatic focus on APPROVE. */}
@@ -258,7 +261,7 @@ function PopupCard({ view, mascot, api, accessory }: PopupCardProps): React.JSX.
           disabled={answered}
           onClick={() => act('deny')}
         >
-          DENY
+          {request.name === 'ExitPlanMode' ? 'KEEP PLANNING' : 'DENY'}
         </button>
         <button type="button" className="button popup-card__open" onClick={() => act('open')}>
           OPEN

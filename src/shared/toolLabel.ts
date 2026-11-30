@@ -14,7 +14,9 @@ const VERBS: Record<string, string> = {
   Write: 'Writing',
   Bash: 'Running',
   WebFetch: 'Fetching',
-  WebSearch: 'Searching the web for'
+  WebSearch: 'Searching the web for',
+  // PLAN mode's hand-over. It has no target, so the label reads "Presenting a plan...".
+  ExitPlanMode: 'Presenting a plan'
 }
 
 const BASH_MAX = 80

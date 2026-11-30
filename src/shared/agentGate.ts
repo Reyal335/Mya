@@ -20,7 +20,8 @@ export type GateBlock = {
   short: string
 }
 
-// Modes that would let an agent act without asking.
+// Modes that would let an agent act without asking. An agent follows the chat's permission mode,
+// which I pick; a file that sets its own would go past it.
 const UNSAFE_MODES = ['acceptEdits', 'auto', 'bypassPermissions']
 
 // The agent Claude Code runs under `name`: a project agent wins over a global one,
@@ -42,7 +43,7 @@ export function fileBlock(agent: GateAgent): GateBlock | null {
   }
   if (agent.permissionMode !== null && UNSAFE_MODES.includes(agent.permissionMode)) {
     return {
-      message: `The agent ${agent.name} sets its own permission mode (${agent.permissionMode}). Mya keeps approvals on, so it does not run this agent.`,
+      message: `The agent ${agent.name} sets its own permission mode (${agent.permissionMode}). Mya sets the permission mode for every agent, so it does not run this agent.`,
       short: 'Sets its own permission mode'
     }
   }

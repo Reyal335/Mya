@@ -10,6 +10,7 @@ import {
   type PopupOpenTarget,
   type WindowState
 } from '../shared/ipc'
+import type { ModeState } from '../shared/permissionModes'
 
 // The only API the renderer gets. ipcRenderer itself is never exposed.
 const api: MyaApi = {
@@ -29,6 +30,15 @@ const api: MyaApi = {
       ipcRenderer.on(IpcChannel.AgentEvent, listener)
       return () => {
         ipcRenderer.removeListener(IpcChannel.AgentEvent, listener)
+      }
+    },
+    getMode: () => ipcRenderer.invoke(IpcChannel.AgentGetMode),
+    setMode: (mode) => ipcRenderer.invoke(IpcChannel.AgentSetMode, mode),
+    onModeChange: (callback) => {
+      const listener = (_event: IpcRendererEvent, state: ModeState): void => callback(state)
+      ipcRenderer.on(IpcChannel.AgentModeChanged, listener)
+      return () => {
+        ipcRenderer.removeListener(IpcChannel.AgentModeChanged, listener)
       }
     }
   },

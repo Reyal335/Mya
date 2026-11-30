@@ -31,6 +31,8 @@ export type PopupRequest = {
   fits: boolean
   // The chat the request is in, so OPEN goes to it.
   chatId?: string
+  // A plan: the chip text of the mode it goes on in once approved.
+  planStart?: string | null
 }
 
 // A finished or error popup, or an achievement unlocked. All three queue the same way.
@@ -82,6 +84,8 @@ export type PopupEvent =
   | { type: 'enabled'; enabled: boolean }
   | { type: 'request_opened'; request: PopupRequest }
   | { type: 'request_closed'; permissionId: string }
+  // The mode changed: the plans waiting now go on in this mode (its chip text) once approved.
+  | { type: 'plan_start'; planStart: string }
   // An agent's task ended as done or error.
   | { type: 'task_ended'; runId: string; notice: PopupNotice }
   // notice is null for a stopped run.
@@ -146,6 +150,13 @@ function apply(state: PopupState, event: PopupEvent, now: number): void {
       if (!state.requests.some((r) => r.permissionId === event.request.permissionId)) {
         state.requests.push(event.request)
       }
+      return
+    case 'plan_start':
+      state.requests = state.requests.map((r) =>
+        r.planStart === null || r.planStart === undefined
+          ? r
+          : { ...r, planStart: event.planStart }
+      )
       return
     case 'request_closed':
       state.requests = state.requests.filter((r) => r.permissionId !== event.permissionId)
@@ -311,7 +322,8 @@ export function viewOf(state: PopupState): PopupView | null {
       name: request.name,
       input: request.input,
       truncated: request.truncated,
-      projectPath: request.projectPath
+      projectPath: request.projectPath,
+      planStart: request.planStart ?? null
     },
     fits: request.fits,
     detailsOpen: state.detailsOpened.includes(request.permissionId)

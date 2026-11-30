@@ -165,6 +165,13 @@
   overflow-y: auto;
 }
 
+/* A plan's "Goes on in <MODE>", under the plan. */
+.popup-card__plan-start {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .popup-card .permission__path,
 .popup-card .permission__note {
   font-size: 12px;

@@ -1,6 +1,6 @@
 // Runs the conversation on the Claude Agent SDK. The renderer and preload never import it.
 import { randomUUID, type UUID } from 'crypto'
-import type { WebContents } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
 import { access } from 'fs/promises'
 import type {
   CanUseTool,
@@ -28,6 +28,23 @@ import type { TaskLoot, TaskXp } from '../shared/progression'
 import { callBlock, hookBlock, winningAgent } from '../shared/agentGate'
 import { withCall } from '../shared/callAgent'
 import { labelText, toolLabel } from '../shared/toolLabel'
+import {
+  DEFAULT_PERMISSION_MODE,
+  MODE_INFO,
+  autoBlockedNotice,
+  isPermissionMode,
+  modeFailedNotice,
+  modeRefusedNotice,
+  modeReported,
+  modeSendFailed,
+  modeSent,
+  modeSyncStart,
+  planTarget,
+  withMode,
+  type ModeState,
+  type ModeSync,
+  type PermissionModeId
+} from '../shared/permissionModes'
 import { noteRateLimit, readAccountFromRun } from './account'
 import { listAgents } from './agents'
 import {
@@ -49,7 +66,7 @@ import { choiceForRun } from './modelChoice'
 import { userContent, type SendImage } from './pastedImages'
 import { recordRunEnd, recordTaskStart } from './progressionStore'
 import { childEnv, claudeExecutable, loadSdk, type Sdk } from './sdk'
-import { getTestCommand } from './settings'
+import { getModeState, getTestCommand, setModeState } from './settings'
 import { voiceAppend } from './voice'
 import {
   AUTO,
@@ -82,8 +99,9 @@ import {
 // The ISO time that starts every diagnostic log line.
 const stamp = (): string => new Date().toISOString()
 
-// Reading never asks. Editing, writing, shell commands, and web access wait for the user's
-// Approve or Deny through canUseTool. `tools` limits which built-ins exist at all.
+// Reading never asks. Editing, writing, shell commands, and web access go through the permission
+// mode (MANUAL, EDIT AUTO, PLAN, AUTO): whatever the mode leaves to me waits for Approve or Deny
+// through canUseTool. `tools` limits which built-ins exist at all.
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob']
 // Agent lets Claude bring in my agents; it is pre-approved alongside reading, so
 // a subagent starts the moment Claude calls it, with no Approve/Deny in the way.
@@ -92,7 +110,18 @@ const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob']
 // subagent is running, its own Edit/Write/Bash/web calls still wait for the
 // user, same as the main conversation's; only the decision to start it is automatic.
 const PRE_APPROVED_TOOLS = [...READ_ONLY_TOOLS, 'Agent']
-const TOOLS = [...PRE_APPROVED_TOOLS, 'Edit', 'Write', 'Bash', 'WebFetch', 'WebSearch']
+// ExitPlanMode is how Claude hands me its plan in PLAN mode. It always asks.
+const TOOLS = [
+  ...PRE_APPROVED_TOOLS,
+  'Edit',
+  'Write',
+  'Bash',
+  'WebFetch',
+  'WebSearch',
+  'ExitPlanMode'
+]
+const PLAN_TOOL = 'ExitPlanMode'
+const PLAN_DENY_MESSAGE = 'The user did not approve the plan. Ask what to change before going on.'
 
 const NOT_FOUND_NOTICE =
   'The saved conversation was not found. This reply starts from a fresh context.'
@@ -151,10 +180,18 @@ type Run = {
   testCommand: string
   // Shell calls that run the tests, by tool call id, until their results arrive.
   testCalls: Map<string, { command: string; taskId: string | null }>
+  // The permission mode last asked of Claude Code, and the changes it has not answered yet.
+  // Claude only. See modeReported.
+  modeSync: ModeSync
 }
 
 type PendingPermission = {
   run: Run
+  // The tool asking: ExitPlanMode's answer also changes the mode.
+  name: string
+  // The agent asking, or undefined for the main conversation. Only the main conversation's plan
+  // moves the mode.
+  agentID: string | undefined
   toolId: string
   taskId: string | null
   input: Record<string, unknown>
@@ -176,8 +213,13 @@ export type RunWatcher = {
     cwd: string
     // The chat the request is in.
     chatId: string
+    // A plan of the main conversation: the chip text of the mode it goes on in once approved,
+    // as it is when the request opens. null for anything else.
+    planStart: string | null
   }) => void
   requestClosed: (permissionId: string) => void
+  // The permission mode changed: a plan waiting now goes on in this mode (its chip text).
+  modeChanged: (planStart: string) => void
   taskEnded: (task: {
     runId: string
     chatId: string
@@ -385,11 +427,26 @@ function settlePermission(permissionId: string, decision: PermissionDecision): b
   if (!pending) return false
   pendingPermissions.delete(permissionId)
 
-  if (decision === 'approve') {
+  const plan = pending.name === PLAN_TOOL
+  if (decision === 'approve' && plan && pending.agentID === undefined) {
+    // The plan is approved: Claude Code leaves PLAN for the mode it was entered from, or the
+    // mode I picked while the plan waited, and the window's mode follows. A change to the mode
+    // already asked is not counted: Claude Code may not answer it.
+    const target = planTarget(modeState ?? { mode: 'plan', beforePlan: DEFAULT_PERMISSION_MODE })
+    if (target !== pending.run.modeSync.asked) {
+      pending.run.modeSync = modeSent(pending.run.modeSync, target)
+    }
+    pending.resolve({
+      behavior: 'allow',
+      updatedInput: pending.input,
+      updatedPermissions: [{ type: 'setMode', mode: target, destination: 'session' }]
+    })
+    void saveMode(target)
+  } else if (decision === 'approve') {
     pending.resolve({ behavior: 'allow', updatedInput: pending.input })
   } else {
     pending.run.deniedToolIds.add(pending.toolId)
-    pending.resolve({ behavior: 'deny', message: DENY_MESSAGE })
+    pending.resolve({ behavior: 'deny', message: plan ? PLAN_DENY_MESSAGE : DENY_MESSAGE })
   }
   if (pending.taskId) {
     taskRequestClosed(pending.taskId, pending.toolId)
@@ -512,7 +569,8 @@ function newRun(cwd: string, sender: WebContents): Run {
     agentTask: new Map(),
     reply: '',
     testCommand: '',
-    testCalls: new Map()
+    testCalls: new Map(),
+    modeSync: modeSyncStart(DEFAULT_PERMISSION_MODE)
   }
 }
 
@@ -653,8 +711,8 @@ function taskFor(run: Run, toolUseID: string, agentID: string | undefined): stri
   return null
 }
 
-// Called by the SDK when a tool call needs the user's decision. Stays pending until
-// the user answers or the run ends. Nothing is approved automatically.
+// Called by the SDK when a tool call needs the user's decision: what the permission mode leaves
+// to me. Stays pending until the user answers or the run ends. Nothing here approves by itself.
 function permissionHandler(run: Run): CanUseTool {
   return (toolName, input, { signal, toolUseID, agentID }) =>
     new Promise<PermissionResult>((resolve) => {
@@ -669,7 +727,15 @@ function permissionHandler(run: Run): CanUseTool {
         if (agentID) run.agentTask.set(agentID, taskId)
       }
       const permissionId = randomUUID()
-      pendingPermissions.set(permissionId, { run, toolId: toolUseID, taskId, input, resolve })
+      pendingPermissions.set(permissionId, {
+        run,
+        name: toolName,
+        agentID,
+        toolId: toolUseID,
+        taskId,
+        input,
+        resolve
+      })
       // The SDK gave up on this call while it was still waiting: deny it and end the run.
       signal.addEventListener(
         'abort',
@@ -705,7 +771,13 @@ function permissionHandler(run: Run): CanUseTool {
           truncated: shown.truncated,
           agent: agentName ? lookOf(run.agents, agentName) : null,
           cwd: run.cwd,
-          chatId: run.chatId
+          chatId: run.chatId,
+          planStart:
+            toolName === PLAN_TOOL && agentID === undefined
+              ? MODE_INFO[
+                  planTarget(modeState ?? { mode: 'plan', beforePlan: DEFAULT_PERMISSION_MODE })
+                ].label
+              : null
         })
       )
       // notify returns nothing, so log whether a watcher was there to hear the request.
@@ -943,13 +1015,16 @@ async function execute(run: Run): Promise<void> {
 
     const sdk = await loadSdk()
     resumed = await sessionToResume(sdk, run)
+    // Read last, with nothing async between here and run.query: a pick made from now on goes
+    // into the run through setPermissionMode.
+    run.modeSync = modeSyncStart((await currentModeState()).mode)
 
     const options: Options = {
       cwd: run.cwd,
       includePartialMessages: true,
       tools: TOOLS,
       allowedTools: PRE_APPROVED_TOOLS,
-      permissionMode: 'default',
+      permissionMode: run.modeSync.asked,
       canUseTool: permissionHandler(run),
       hooks: { PreToolUse: [{ matcher: 'Agent|Task', hooks: [agentGate(run)] }] },
       // Ignore MCP servers from user and project config, so no tools beyond the
@@ -997,6 +1072,11 @@ async function execute(run: Run): Promise<void> {
               run.abortController.abort()
               break
             }
+            noteReportedMode(
+              run,
+              message.permissionMode,
+              run.sessionId === null ? 'first-init' : 'init'
+            )
             // Every turn of the run starts with an init message: only the first
             // one tells us the session.
             if (run.sessionId === null) {
@@ -1006,6 +1086,26 @@ async function execute(run: Run): Promise<void> {
               }
               await setChatSession(run.cwd, run.chatId, message.session_id)
             }
+          } else if (message.subtype === 'status') {
+            // Claude Code reports its mode after every change.
+            if (message.permissionMode !== undefined) {
+              noteReportedMode(run, message.permissionMode, 'status')
+            }
+          } else if (message.subtype === 'permission_denied') {
+            // Refused without asking me: auto mode's check, a deny rule, or the mode. The tool
+            // card ends as denied. Only auto mode's check gets a notice: it is the one I did not
+            // set up myself.
+            run.deniedToolIds.add(message.tool_use_id)
+            if (message.decision_reason_type === 'classifier') {
+              emit(run, {
+                requestId: run.requestId,
+                type: 'notice',
+                text: autoBlockedNotice(message.tool_name, message.decision_reason ?? null)
+              })
+            }
+            console.log(
+              `${stamp()} [agent] permission_denied: tool=${message.tool_name}, reason=${message.decision_reason_type ?? 'none'}`
+            )
           }
           break
 
@@ -1294,6 +1394,102 @@ async function execute(run: Run): Promise<void> {
     // Last: a message waiting to start a new run goes ahead only after this run's events.
     run.settleDone()
   }
+}
+
+// --- Claude's permission mode -----------------------------------------------
+
+// The mode as main has it, read from settings.json on first use. One for every Claude chat. The
+// read is shared, so a slow first read never lands over a pick made meanwhile.
+let modeState: ModeState | null = null
+let modeLoading: Promise<ModeState> | null = null
+
+function currentModeState(): Promise<ModeState> {
+  if (modeState) return Promise.resolve(modeState)
+  modeLoading ??= getModeState().then((saved) => {
+    modeState ??= saved
+    return modeState
+  })
+  return modeLoading
+}
+
+export function getMode(): Promise<ModeState> {
+  return currentModeState()
+}
+
+// Keeps the new mode, tells every window, and saves it. A failed save keeps the mode for
+// this app session.
+async function saveMode(mode: PermissionModeId): Promise<void> {
+  const next = withMode(await currentModeState(), mode)
+  modeState = next
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(IpcChannel.AgentModeChanged, next)
+  }
+  notify((w) => w.modeChanged(MODE_INFO[planTarget(next)].label))
+  try {
+    await setModeState(next)
+  } catch (err) {
+    console.error(`${stamp()} [agent] Could not save the permission mode:`, errorMessage(err))
+  }
+}
+
+// A pick in the window. A Claude run that is going is told first, and the mode is kept and saved
+// only once it took it, so its next tool call is decided by the new mode; a run that has not
+// opened its query yet reads it when it does. A change the run could not take is not kept: a
+// notice says so and false goes back, so the window reads main's mode again. Codex and Gemini
+// runs never ask, so they are left alone.
+export async function setMode(mode: PermissionModeId): Promise<boolean> {
+  const run = activeRun
+  const query = run?.query ?? null
+  const live =
+    run !== null &&
+    query !== null &&
+    run.provider === 'claude' &&
+    !run.input.closed &&
+    run.modeSync.asked !== mode
+  if (live && !(await sendMode(run, query, mode))) return false
+  await saveMode(mode)
+  return true
+}
+
+async function sendMode(run: Run, query: Query, mode: PermissionModeId): Promise<boolean> {
+  const previous = run.modeSync.asked
+  run.modeSync = modeSent(run.modeSync, mode)
+  try {
+    await query.setPermissionMode(mode)
+    return true
+  } catch (err) {
+    console.error(`${stamp()} [agent] Could not change the permission mode:`, errorMessage(err))
+    run.modeSync = modeSendFailed(run.modeSync, previous)
+    emit(run, { requestId: run.requestId, type: 'notice', text: modeFailedNotice(mode, previous) })
+    return false
+  }
+}
+
+// The mode Claude Code says it is in, from an init or status message (see modeReported for which
+// reports count). When it did not take the mode asked (auto mode can be off for an account), the
+// window's mode follows Claude Code, and a notice says so. A mode Mya does not offer is never
+// expected, since Mya always passes its own: a notice says so, and bypassPermissions stops the run.
+function noteReportedMode(
+  run: Run,
+  reported: string,
+  kind: 'first-init' | 'init' | 'status'
+): void {
+  if (!isPermissionMode(reported)) {
+    console.error(`${stamp()} [agent] Claude Code reports permission mode ${reported}`)
+    emit(run, {
+      requestId: run.requestId,
+      type: 'notice',
+      text: `Claude Code reports the permission mode ${reported}, which Mya does not offer.`
+    })
+    if (reported === 'bypassPermissions') stopRun()
+    return
+  }
+  const asked = run.modeSync.asked
+  const { sync, refused } = modeReported(run.modeSync, reported, kind)
+  run.modeSync = sync
+  if (refused === null) return
+  emit(run, { requestId: run.requestId, type: 'notice', text: modeRefusedNotice(asked, refused) })
+  void saveMode(refused)
 }
 
 // --- The main conversation's saved history ---------------------------------

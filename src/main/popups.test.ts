@@ -110,3 +110,31 @@ test('finished popup: carries its loot to the view', () => {
   const view = viewOf(state)
   assert.ok(view && view.kind === 'finished' && view.loot?.xp === 85)
 })
+
+test('approval popup: a waiting plan follows a mode picked while it waits', () => {
+  const request = (permissionId: string, name: string, planStart: string | null): PopupEvent => ({
+    type: 'request_opened',
+    request: {
+      permissionId,
+      who: { kind: 'speaker' },
+      label: 'Presenting a plan...',
+      name,
+      input: {},
+      truncated: false,
+      projectPath: 'C:/p',
+      fits: true,
+      planStart
+    }
+  })
+  const state = run([
+    { type: 'background', background: true },
+    request('plan', 'ExitPlanMode', 'MANUAL'),
+    request('write', 'Write', null),
+    { type: 'plan_start', planStart: 'EDIT AUTO' }
+  ])
+  const plan = viewOf(state)
+  assert.equal(plan?.kind, 'approval')
+  if (plan?.kind === 'approval') assert.equal(plan.request.planStart, 'EDIT AUTO')
+  // Anything that is not a main-conversation plan keeps no line.
+  assert.equal(state.requests.find((r) => r.permissionId === 'write')?.planStart, null)
+})

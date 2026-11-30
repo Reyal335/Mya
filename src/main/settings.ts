@@ -4,6 +4,11 @@ import { basename, join } from 'path'
 import type { PartyPanelMode, ProjectInfo } from '../shared/ipc'
 import { DEFAULT_MASCOT_ID } from '../shared/mascotRules'
 import { AUTO, providerOf, type ModelChoice, type ProviderId } from '../shared/models'
+import {
+  DEFAULT_PERMISSION_MODE,
+  isPermissionMode,
+  type ModeState
+} from '../shared/permissionModes'
 import { savedDefault } from '../shared/providers'
 import { DEFAULT_THEME, isValidFade, type ThemeChoice } from '../shared/themes'
 import { writeFileSafely } from './safeWrite'
@@ -206,6 +211,22 @@ export async function setTestCommand(projectPath: string, raw: unknown): Promise
   else all[projectPath] = command
   await updateSettings({ testCommands: all })
   return command
+}
+
+// Claude's permission mode for every Claude chat, and the mode PLAN was entered from. MANUAL
+// until I pick another. A saved value that is not one of the four modes reads as MANUAL.
+export async function getModeState(): Promise<ModeState> {
+  const { permissionMode, permissionModeBeforePlan } = await readSettings()
+  return {
+    mode: isPermissionMode(permissionMode) ? permissionMode : DEFAULT_PERMISSION_MODE,
+    beforePlan: isPermissionMode(permissionModeBeforePlan)
+      ? permissionModeBeforePlan
+      : DEFAULT_PERMISSION_MODE
+  }
+}
+
+export function setModeState(state: ModeState): Promise<void> {
+  return updateSettings({ permissionMode: state.mode, permissionModeBeforePlan: state.beforePlan })
 }
 
 // OPEN IN EDITOR is off until I turn it on.

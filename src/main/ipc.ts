@@ -43,7 +43,16 @@ import {
   setThemeChoice,
   themeChoices
 } from './themes'
-import { answerPermission, applyChoiceToRun, isRunning, sendMessage, stopRun } from './agent'
+import {
+  answerPermission,
+  applyChoiceToRun,
+  getMode,
+  isRunning,
+  sendMessage,
+  setMode,
+  stopRun
+} from './agent'
+import { isPermissionMode } from '../shared/permissionModes'
 import { readPastedImages } from './pastedImages'
 import {
   getDialogueAutoCollapse,
@@ -156,6 +165,13 @@ export function registerIpc(): void {
       return { ok: answerPermission(permissionId, decision) }
     }
   )
+
+  // Claude's permission mode, one for every Claude chat.
+  ipcMain.handle(IpcChannel.AgentGetMode, () => getMode())
+  ipcMain.handle(IpcChannel.AgentSetMode, async (_event, mode: unknown) => {
+    if (!isPermissionMode(mode)) return { ok: false }
+    return { ok: await setMode(mode) }
+  })
 
   // Agent files. Every handler validates its arguments again in agents.ts.
   ipcMain.handle(IpcChannel.AgentsList, () => listAgents())
