@@ -20,6 +20,12 @@ win:
       to: bin
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
+  # A wizard instead of one click, so the install folder can be chosen. It also asks "only for
+  # me" (the default, %LOCALAPPDATA%\Programs\mya) or "anyone who uses this computer"
+  # (Program Files, needs admin). build/installer.nsh puts <install>\resources\bin on the
+  # Path of the user who runs the installer, wherever the folder is.
+  oneClick: false
+  allowToChangeInstallationDirectory: true
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always

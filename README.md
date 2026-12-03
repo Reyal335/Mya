@@ -253,9 +253,28 @@ as a new chat. It is the same app. The command only passes the folder to Mya.
 
 ### Installing the command
 
-The Windows installer adds `<install folder>\resources\bin` to your user PATH. The
-install folder is `%LOCALAPPDATA%\Programs\mya` by default. Uninstalling Mya
-removes that entry again.
+The Windows installer adds `<install folder>\resources\bin` to your user PATH.
+Uninstalling Mya removes that entry again.
+
+### Choosing the install folder
+
+The installer is a wizard. It asks who Mya is for, then where to put it:
+
+- **Only for me** (the default) installs to `%LOCALAPPDATA%\Programs\mya` and
+  needs no admin rights.
+- **Anyone who uses this computer** installs to `C:\Program Files\mya` and asks
+  for admin rights. The `mya` command still goes only on the PATH of the user
+  who ran the installer.
+- **Change...** on the folder page picks any other folder. When the folder you
+  pick does not have `mya` anywhere in its path, the installer adds a `mya`
+  subfolder (`D:\Apps` becomes `D:\Apps\mya`). When it does, Mya goes straight
+  into it, so do not pick a folder such as `D:\myapps` that holds other files:
+  uninstalling Mya deletes its install folder.
+- A folder with `;` or `%` in its path installs Mya but cannot hold the `mya`
+  command. The installer says so in its details.
+- Running a newer installer over an existing install starts the folder page on
+  the folder Mya is already in. Pick another folder there to move it; the `mya`
+  command moves with it.
 
 Open a **new** terminal after you install. A terminal that was already open does
 not see the change. In VS Code, restart VS Code so its terminals pick it up.
