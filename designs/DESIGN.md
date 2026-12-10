@@ -62,6 +62,11 @@ components in React and match these visually.
 - Selected or unread items: `#F2F4F8` border with a `4px 4px 0 #5BC0BE` shadow.
 - Buttons and inputs are at least 44px tall.
 - Pixel art scales by whole numbers only, with `image-rendering: pixelated`.
+- Nothing stands in for a list or a mascot still being read from main: the placeholder is
+  withheld, not drawn, so no bundled default mascot, half-filled grid, or "0 of 0" count ever
+  flashes. A grid shows "LOADING BOSSES" or "LOADING MASCOTS" (pixel 10px, muted, centered)
+  holding one card's height in its place, with `role="status"`. The mascot's frame keeps its
+  size and draws nothing, and the popup window draws nothing at all until its mascot is known.
 
 ## Status
 
@@ -1973,6 +1978,9 @@ described under Boss battles (Packs, Boss effects); this section is the screen.
 - A grid of cards at least 150px wide, 14px gap, filling as many columns as fit (typically
   3-4, down to 1 when the tab is narrow). The built-in bosses first, then custom ones oldest
   first, then the ADD BOSS card.
+- The count and the cards appear together, once the list has been read: until then the grid
+  holds "LOADING BOSSES" and the header shows the title alone (see Shape rules). A read that
+  fails shows the error with an empty grid, not the built-in bosses.
 - A boss card: 10px padding, panel fill, 4px `--line` border, 6px gap. The card being edited:
   4px `--text` border and a `4px 4px 0` shadow in the boss's accent. A card that is out of the
   pool is drawn at 75% opacity.
