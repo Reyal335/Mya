@@ -3,7 +3,7 @@ import { canReverse, loopOrder } from '../../../shared/mascotRules'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import './Mascot.css'
 
-const FRAME = 64
+export const FRAME = 64
 const MAX_FRAMES = 16
 const ACCESSORY = 16
 

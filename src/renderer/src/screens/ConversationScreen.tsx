@@ -408,7 +408,7 @@ function ConversationScreen({
   const { items, status, running, send, stop, answerPermission, loadHistory } = conversation
   const chatId = chat?.id ?? null
   const reducedMotion = usePrefersReducedMotion()
-  const mascot = useActiveMascot(window.mya.mascots)
+  const { mascot: activeMascot, loaded: mascotLoaded } = useActiveMascot(window.mya.mascots)
   const { agents, loaded: agentsLoaded } = useAgents(project.path)
   const progress = useAgentProgress(agents)
   // The equipped title and accessory: the title under the state caption, the
@@ -427,7 +427,7 @@ function ConversationScreen({
   const permissionMode = usePermissionMode()
   const asks = can(provider, 'approvals')
   // The name the conversation speaks under: the mascot's, or the active provider (Codex, Gemini, Claude).
-  const speaker = speakerName(mascot, modelChoice.choice.model)
+  const speaker = speakerName(activeMascot, modelChoice.choice.model)
 
   const chatTheme = useChatTheme(project.path)
   const [themeOpen, setThemeOpen] = useState(false)
@@ -487,7 +487,8 @@ function ConversationScreen({
 
   const target = mascotState({ items, status, typing, mood: boss.mood })
   const shownState = useHeldMascotState(target)
-  const loop = loopFor(mascot, shownState)
+  // Null until the chosen mascot has been read, so the bundled default never flashes in its place.
+  const loop = mascotLoaded ? loopFor(activeMascot, shownState) : null
 
   // The last item shows in the dialogue box instead of the history when it is
   // reply text or a notice. It moves up once something comes after it.
@@ -750,7 +751,7 @@ function ConversationScreen({
                     }
                   : replayView
               }
-              mascot={mascot}
+              mascot={activeMascot}
               speaker={speaker}
               agents={agents}
               running={running}

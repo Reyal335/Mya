@@ -10,7 +10,7 @@ import PopupCard from './PopupCard'
 function PopupApp(): React.JSX.Element | null {
   const api = window.myaPopup
   const [view, setView] = useState<PopupView | null>(null)
-  const mascot = useActiveMascot(api.mascot)
+  const { mascot: activeMascot, loaded: mascotLoaded } = useActiveMascot(api.mascot)
   // The equipped accessory, drawn over the popup's mascot too.
   const [equipped, setEquipped] = useState<Equipped>({ title: null, accessory: null })
 
@@ -40,12 +40,14 @@ function PopupApp(): React.JSX.Element | null {
     }
   }, [api])
 
-  if (!view) return null
+  // The window draws nothing until both what to show and the mascot are known: it has one
+  // frame to get right, so the bundled default must never flash in it.
+  if (!view || !mascotLoaded) return null
   return (
     <PopupCard
       key={view.id}
       view={view}
-      mascot={mascot}
+      mascot={activeMascot}
       api={api}
       accessory={accessoryById(equipped.accessory)}
     />

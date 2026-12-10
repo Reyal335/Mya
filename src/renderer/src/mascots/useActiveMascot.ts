@@ -21,8 +21,14 @@ export type MascotSource = Pick<MyaApi['mascots'], 'getActive' | 'onChanged'>
 // Updates when main says the active mascot changed, so the conversation
 // switches without a restart. The caller passes where the mascot comes from:
 // the main window's API, or the popup's own.
-export function useActiveMascot(source: MascotSource): Mascot {
+export type ActiveMascotState = {
+  mascot: Mascot
+  loaded: boolean
+}
+
+export function useActiveMascot(source: MascotSource): ActiveMascotState {
   const [mascot, setMascot] = useState<Mascot>(DEFAULT_MASCOT)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     let disposed = false
@@ -32,7 +38,10 @@ export function useActiveMascot(source: MascotSource): Mascot {
       // Only the newest answer counts, if two requests overlap.
       const request = ++latest
       const apply = (next: Mascot): void => {
-        if (!disposed && request === latest) setMascot(next)
+        if (!disposed && request === latest) {
+          setMascot(next)
+          setLoaded(true)
+        }
       }
       source
         .getActive()
@@ -56,5 +65,5 @@ export function useActiveMascot(source: MascotSource): Mascot {
     }
   }, [source])
 
-  return mascot
+  return { mascot, loaded }
 }

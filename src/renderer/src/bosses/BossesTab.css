@@ -73,6 +73,21 @@
   font-size: 28px;
 }
 
+/* Stands in for the cards until main has answered, so the built-in three never show before the
+   custom bosses. It holds a card's height, so nothing below it jumps when the cards arrive. */
+.bosses__loading {
+  grid-column: 1 / -1;
+  margin: 0;
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .bosses__note {
   margin: 0;
   padding: 10px 12px;

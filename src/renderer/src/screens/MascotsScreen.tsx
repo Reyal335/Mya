@@ -194,78 +194,84 @@ function MascotsScreen({
             </p>
           )}
 
-          <div className="mascots__gallery">
-            <MascotCard
-              name={shownDefault.name}
-              loops={shownDefault.loops}
-              problem={
-                defaultMascot.problem
-                  ? `Your changes could not be loaded, so the built-in version is used. ${defaultMascot.problem}`
-                  : null
-              }
-              builtIn
-              accessory={accessory}
-              active={activeId === DEFAULT_MASCOT_ID}
-              busy={busy || !loaded}
-              onSetActive={() => void setActive(DEFAULT_MASCOT_ID)}
-              onEdit={
-                defaultMascot.problem
-                  ? undefined
-                  : () =>
-                      openEditor({
-                        kind: 'default',
-                        name: shownDefault.name,
-                        uploaded: defaultMascot.loops,
-                        voice: defaultMascot.voice
-                      })
-              }
-              onReset={
-                defaultMascot.edited
-                  ? () => setConfirm({ kind: 'reset', name: shownDefault.name, busy: false })
-                  : undefined
-              }
-            />
-            {mascots.map((mascot) => (
+          {!loaded ? (
+            <p className="mascots__loading" role="status">
+              LOADING MASCOTS
+            </p>
+          ) : (
+            <div className="mascots__gallery">
               <MascotCard
-                key={mascot.id}
-                name={mascot.name}
-                loops={mascot.loops}
-                problem={mascot.problem}
-                builtIn={false}
-                accessory={accessory}
-                active={mascot.id === activeId}
-                busy={busy}
-                onSetActive={mascot.problem ? undefined : () => void setActive(mascot.id)}
-                onEdit={
-                  mascot.problem
-                    ? undefined
-                    : () => {
-                        const target = editTarget(mascot)
-                        if (target) openEditor(target)
-                      }
+                name={shownDefault.name}
+                loops={shownDefault.loops}
+                problem={
+                  defaultMascot.problem
+                    ? `Your changes could not be loaded, so the built-in version is used. ${defaultMascot.problem}`
+                    : null
                 }
-                onDelete={() =>
-                  setConfirm({
-                    kind: 'delete',
-                    id: mascot.id,
-                    name: mascot.name,
-                    active: mascot.id === activeId,
-                    busy: false
-                  })
+                builtIn
+                accessory={accessory}
+                active={activeId === DEFAULT_MASCOT_ID}
+                busy={busy}
+                onSetActive={() => void setActive(DEFAULT_MASCOT_ID)}
+                onEdit={
+                  defaultMascot.problem
+                    ? undefined
+                    : () =>
+                        openEditor({
+                          kind: 'default',
+                          name: shownDefault.name,
+                          uploaded: defaultMascot.loops,
+                          voice: defaultMascot.voice
+                        })
+                }
+                onReset={
+                  defaultMascot.edited
+                    ? () => setConfirm({ kind: 'reset', name: shownDefault.name, busy: false })
+                    : undefined
                 }
               />
-            ))}
-            <button
-              type="button"
-              className="mascots__add"
-              onClick={() => openEditor({ kind: 'new' })}
-            >
-              <span className="mascots__add-plus" aria-hidden="true">
-                +
-              </span>
-              ADD MASCOT
-            </button>
-          </div>
+              {mascots.map((mascot) => (
+                <MascotCard
+                  key={mascot.id}
+                  name={mascot.name}
+                  loops={mascot.loops}
+                  problem={mascot.problem}
+                  builtIn={false}
+                  accessory={accessory}
+                  active={mascot.id === activeId}
+                  busy={busy}
+                  onSetActive={mascot.problem ? undefined : () => void setActive(mascot.id)}
+                  onEdit={
+                    mascot.problem
+                      ? undefined
+                      : () => {
+                          const target = editTarget(mascot)
+                          if (target) openEditor(target)
+                        }
+                  }
+                  onDelete={() =>
+                    setConfirm({
+                      kind: 'delete',
+                      id: mascot.id,
+                      name: mascot.name,
+                      active: mascot.id === activeId,
+                      busy: false
+                    })
+                  }
+                />
+              ))}
+              <button
+                type="button"
+                className="mascots__add"
+                onClick={() => openEditor({ kind: 'new' })}
+              >
+                <span className="mascots__add-plus" aria-hidden="true">
+                  +
+                </span>
+                ADD MASCOT
+              </button>
+            </div>
+          )}
 
           {editor && (
             <MascotDialog

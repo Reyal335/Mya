@@ -10,7 +10,7 @@ import type { ToolLabel } from '../../../shared/toolLabel'
 import { useTypewriter } from '../hooks/useTypewriter'
 import { needsWholeParse, shownLastLine, useMarkdownBlocks } from '../markdown/markdownTree'
 import { boxKind } from '../conversation/boxKind'
-import Mascot from './Mascot'
+import Mascot, { FRAME } from './Mascot'
 import DialogueBox from './DialogueBox'
 import DialogueBar from './DialogueBar'
 import { AutoToggle, CollapseButton, STAGE_ID } from './DialogueControls'
@@ -26,8 +26,9 @@ type DialogueStageProps = {
   onAuto: (on: boolean) => void
   onCollapse: () => void
   onExpand: () => void
-  // The mascot and what hangs on it.
-  loop: MascotLoop
+  // The mascot and what hangs on it. Null draws an empty frame of the same size: the chosen
+  // mascot has not been read yet, and the bundled default must not flash in its place.
+  loop: MascotLoop | null
   accessory: { src: string; x: number; y: number } | null
   state: MascotStateName
   badge: string | undefined
@@ -132,17 +133,20 @@ function DialogueStage({
     ? `${working.verb}${working.target !== null ? ` ${working.target}` : ''}`
     : ''
 
-  const mascot = (scale: number): React.JSX.Element => (
-    <Mascot
-      src={loop.src}
-      frames={loop.frames}
-      fps={loop.fps}
-      reverse={loop.reverse}
-      scale={scale}
-      label={`Mascot, ${state}`}
-      accessory={accessory}
-    />
-  )
+  const mascot = (scale: number): React.JSX.Element =>
+    loop === null ? (
+      <div style={{ width: FRAME * scale, height: FRAME * scale }} aria-hidden="true" />
+    ) : (
+      <Mascot
+        src={loop.src}
+        frames={loop.frames}
+        fps={loop.fps}
+        reverse={loop.reverse}
+        scale={scale}
+        label={`Mascot, ${state}`}
+        accessory={accessory}
+      />
+    )
 
   return (
     <div id={STAGE_ID} className="conversation__stage-slot">

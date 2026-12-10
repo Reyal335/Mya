@@ -48,6 +48,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Stands in for the gallery until the mascots have been read, so no half-filled gallery shows.
+   It holds a card's height, so nothing below it jumps when the cards arrive. */
+.mascots__loading {
+  margin: 0;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .mascots__gallery {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));

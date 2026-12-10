@@ -43,7 +43,7 @@ function App(): React.JSX.Element {
   const tasks = useTasks(project?.path ?? null)
   // The title bar's counts, the amber WAITING fill, and the breadcrumb all read what is
   // already here: the tasks, the screen, the project, and the chat that is open.
-  const mascot = useActiveMascot(window.mya.mascots)
+  const { mascot: activeMascot } = useActiveMascot(window.mya.mascots)
   const waitingAlert = useWaitingAlert(tasks.tasks, tasks.loaded, screen === 'inbox')
   // Who I am signed in as and the usage numbers: the sidebar's ACCOUNT link and ACCOUNT share them.
   const account = useAccount()
@@ -411,7 +411,7 @@ function App(): React.JSX.Element {
         />
       )}
       <AchievementToast
-        mascot={mascot}
+        mascot={activeMascot}
         accessory={accessoryById(progression.equipped.accessory)}
         onEquip={(notice) => void progression.equip(notice.reward.kind, notice.reward.id)}
       />
